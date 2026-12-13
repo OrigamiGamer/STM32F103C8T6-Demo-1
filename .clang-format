@@ -1,2 +1,13 @@
 BasedOnStyle: LLVM
 IndentWidth: 4
+
+# # 数组/花括号初始化列表放不下时，每个元素独占一行
+# PackArguments:
+#   BinPack: OnePerLine
+
+# # 默认 true 时，元素数 >= 20 的列表会重新启用打包，覆盖上面的设置
+# BinPackLongBracedList: false
+
+# # 换行时：左花括号后换行，右花括号独占一行
+# BreakAfterOpenBracketBracedList: true
+# BreakBeforeCloseBracketBracedList: true

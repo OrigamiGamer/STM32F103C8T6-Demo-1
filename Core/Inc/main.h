@@ -54,6 +54,8 @@ void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
 
+extern void cpp_main();
+
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/

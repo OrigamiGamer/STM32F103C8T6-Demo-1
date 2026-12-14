@@ -124,11 +124,14 @@ int main(void) {
     MX_GPIO_Init();
     MX_USART1_UART_Init();
     MX_I2C1_Init();
+
     /* USER CODE BEGIN 2 */
 
-    oled_init();
+    OLED_Init();
 
     HAL_UART_Receive_IT(&huart1, uart_data, uart_data_size);
+
+    cpp_main();
 
     /* USER CODE END 2 */
 

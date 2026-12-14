@@ -3,10 +3,10 @@
 
 #include <stdint.h>
 
-void oled_send_cmds(uint8_t *cmds, uint16_t size);
+void OLED_SendCmd(uint8_t cmd);
 
-void oled_send_cmd(uint8_t cmd);
+void OLED_SendCmds(uint8_t *cmds, uint32_t size);
 
-void oled_init();
+void OLED_Init();
 
 #endif // OLED_H

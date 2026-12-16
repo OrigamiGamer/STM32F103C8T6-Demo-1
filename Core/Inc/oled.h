@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-//
+// ======== Low Layer ========
 
 void OLED_Delay(uint32_t time);
 
@@ -13,7 +13,7 @@ void OLED_SendCmd(uint8_t cmd);
 
 void OLED_SendCmds(uint8_t *cmds, uint32_t size);
 
-//
+// ======== Middle Layer ========
 
 void OLED_Init();
 
@@ -29,7 +29,7 @@ void OLED_ShowFrame();
 
 void OLED_TestFrame();
 
-//
+// ======== High Layer - Graphic Interface ========
 
 void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y);
 

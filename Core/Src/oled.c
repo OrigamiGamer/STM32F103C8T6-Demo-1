@@ -14,6 +14,10 @@
 
 #define OLED_MAX_PAGE 8
 #define OLED_MAX_COLUMN 128
+#define OLED_MAX_LINE 8
+
+#define OLED_MAX_WIDTH OLED_MAX_COLUMN
+#define OLED_MAX_HEIGHT (OLED_MAX_LINE * OLED_MAX_PAGE)
 
 // ======== Low Layer ========
 
@@ -292,8 +296,11 @@ void OLED_TestFrame() {
 
 // ======== High Layer - Graphic Interface ========
 
-void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y) {
-    // uint8_t page = y; // 0-7
-    // uint8_t column = x;
-    // OLED_GRAM[page][column] = 0x01;
+inline void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y) {
+    uint32_t page = y / OLED_MAX_LINE;
+    if (page >= 1) {
+        page -= 1;
+    }
+    uint8_t column = x;
+    OLED_GRAM[page][column] = 0x01 << (y % OLED_MAX_LINE);
 }

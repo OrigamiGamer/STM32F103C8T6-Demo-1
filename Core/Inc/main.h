@@ -62,6 +62,9 @@ extern void cpp_main();
 
 /* USER CODE BEGIN Private defines */
 
+extern uint32_t current_time;
+extern uint32_t delta_time;
+
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus

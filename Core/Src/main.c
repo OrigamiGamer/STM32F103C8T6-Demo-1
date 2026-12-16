@@ -20,6 +20,7 @@
 #include "main.h"
 #include "gpio.h"
 #include "i2c.h"
+#include "stm32f1xx_hal.h"
 #include "usart.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -58,6 +59,9 @@ enum { INDEX_KEY1 = INDEX_BEGIN, INDEX_KEY2 };
 uint16_t key_states = 0x0000U; // contains 16 states at most
 uint8_t uart_data[2];
 const uint8_t uart_data_size = 2;
+
+uint32_t current_time = 0;
+uint32_t delta_time = 0;
 
 /* USER CODE END PV */
 
@@ -137,11 +141,12 @@ int main(void) {
 
     /* Infinite loop */
     /* USER CODE BEGIN WHILE */
+    current_time = HAL_GetTick();
+    uint32_t last_time = current_time;
     while (1) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
-
         if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15) == GPIO_PIN_SET) {
             HAL_Delay(10);
             if (REG_TABLE_READ_BOOL(key_states, INDEX_KEY1) == STATE_UP) {
@@ -154,6 +159,14 @@ int main(void) {
             // KEY UP
             HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
         }
+
+        OLED_NewFrame();
+        OLED_TestFrame();
+        OLED_ShowFrame();
+
+        current_time = HAL_GetTick();
+        delta_time = current_time - last_time;
+        last_time = current_time;
     }
 
     /* USER CODE END 3 */

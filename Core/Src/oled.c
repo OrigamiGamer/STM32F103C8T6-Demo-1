@@ -9,7 +9,6 @@
 #include <stdint.h>
 #include <string.h>
 
-// 0111100
 #define I2C_OLED_ADDRESS (0x3C << 1)
 
 #define OLED_MAX_PAGE 8
@@ -26,7 +25,11 @@ inline void OLED_Delay(uint32_t time) {
     HAL_Delay(time);
 }
 
-inline void OLED_SendData(uint8_t *data_buffer, uint32_t size) {
+inline void OLED_SendData(uint8_t data) {
+    HAL_I2C_Master_Transmit(&hi2c1, I2C_OLED_ADDRESS, &data, 1, HAL_MAX_DELAY);
+}
+
+inline void OLED_SendDataBuffer(uint8_t *data_buffer, uint32_t size) {
     HAL_I2C_Master_Transmit(&hi2c1, I2C_OLED_ADDRESS, data_buffer, size,
                             HAL_MAX_DELAY);
 }
@@ -35,24 +38,45 @@ void OLED_SendCmd(uint8_t cmd) {
     uint8_t cmd_buf[2];
     cmd_buf[0] = 0x00U;
     cmd_buf[1] = cmd;
-    OLED_SendData(cmd_buf, sizeof(cmd_buf));
-    // HAL_I2C_Master_Transmit(&hi2c1, I2C_OLED_ADDRESS, cmd_buf,
-    // sizeof(cmd_buf),
-    //                         HAL_MAX_DELAY);
+    OLED_SendDataBuffer(cmd_buf, sizeof(cmd_buf));
 }
 
 void OLED_SendCmds(uint8_t *cmds, uint32_t size) {
     uint8_t cmd_buf[size + 1];
     cmd_buf[0] = 0x00U;
     memcpy(&cmd_buf[1], cmds, size);
-    OLED_SendData(cmd_buf, sizeof(cmd_buf));
-    // HAL_I2C_Master_Transmit(&hi2c1, I2C_OLED_ADDRESS, cmd_buf,
-    // sizeof(cmd_buf),
-    //                         HAL_MAX_DELAY);
+    OLED_SendDataBuffer(cmd_buf, sizeof(cmd_buf));
 }
 
 // ======== Middle Layer ========
 
+uint32_t OLED_cmd_page = 0;
+uint32_t OLED_cmd_column_lower_bits = 0;
+uint32_t OLED_cmd_column_higher_bits = 0;
+
+uint8_t OLED_GRAM[OLED_MAX_PAGE][OLED_MAX_COLUMN]; // [page][column]
+
+inline void OLED_SetDisplay_ON() {
+    OLED_SendCmd(0x8D); // 电荷泵使能
+    OLED_SendCmd(0x14); // 开启电荷泵
+    OLED_SendCmd(0xAF); // 点亮屏幕
+}
+
+inline void OLED_SetDisplay_OFF() {
+    OLED_SendCmd(0xAE); // 关闭屏幕
+    OLED_SendCmd(0x8D); // 电荷泵使能
+    OLED_SendCmd(0x10); // 关闭电荷泵
+}
+
+inline void OLED_SetColorMode(OLED_ColorMode mode) {
+    if (mode == OLED_COLOR_MODE_NORMAL) {
+        OLED_SendCmd(0xA6);
+    } else if (mode == OLED_COLOR_MODE_INVERSE) {
+        OLED_SendCmd(0xA7);
+    }
+}
+
+// Initialize OLED device.
 void OLED_Init() {
     uint8_t ssd1306_init_cmds[] = {
 
@@ -184,42 +208,16 @@ void OLED_Init() {
     };
     OLED_Delay(100);
     OLED_SendCmds(ssd1306_init_cmds, sizeof(ssd1306_init_cmds));
-
-    // for (uint32_t i = 0; i < 100; i++) {
-    //     uint8_t lower_bits = i & 0x0F;
-    //     uint8_t higher_bits = ((i & 0xF0) >> 4) | 0x10;
-    //     static uint8_t cmds_set_pos[] = {
-    //         // set page
-    //         0xB0, // set to page 0
-    //         // set column
-    //         0x00, // set column lower 4 bits to 0
-    //         0x10  // set column higher 4 bits to 0
-    //     };
-    //     cmds_set_pos[1] = lower_bits;
-    //     cmds_set_pos[2] = higher_bits;
-    //     OLED_SendCmds(cmds_set_pos, sizeof(cmds_set_pos));
-
-    //     static uint8_t cmds_set_data[] = {
-    //         0x40,     // header of data
-    //         0x01 << 7 // data (8 bits to 8 pixels)
-    //     };
-    //     OLED_SendData(cmds_set_data, sizeof(cmds_set_data));
-    //     // notes: writing full 8 bits of a column will jump to next column.
-    // }
 }
 
-uint32_t OLED_cmd_page = 0;
-uint32_t OLED_cmd_column_lower_bits = 0;
-uint32_t OLED_cmd_column_higher_bits = 0;
-
 // Set current page and column.
-inline void OLED_SetPos(uint32_t page, uint32_t column) {
+inline void OLED_SetPosition(uint32_t page, uint32_t column) {
     OLED_cmd_page = 0xB0 | page;
     OLED_cmd_column_lower_bits = column & 0x0F;
     OLED_cmd_column_higher_bits = 0x10 | ((column & 0xF0) >> 4);
 }
 
-// Set pixels of current column. 8 bits for 8 pixels.
+// Set pixels of current column. 8 bits of a register for 8 pixels.
 void OLED_SetPixels(uint8_t reg_pixels) {
     uint8_t cmds_set_pos[3] = {
         // set page
@@ -236,7 +234,7 @@ void OLED_SetPixels(uint8_t reg_pixels) {
         0x00  // data (8 bits for 8 pixels)
     };
     cmds_set_data[1] = reg_pixels;
-    OLED_SendData(cmds_set_data, sizeof(cmds_set_data));
+    OLED_SendDataBuffer(cmds_set_data, sizeof(cmds_set_data));
 }
 
 void OLED_SetPixelsBuffer(uint8_t *reg_pixels_buffer, uint32_t size) {
@@ -254,53 +252,72 @@ void OLED_SetPixelsBuffer(uint8_t *reg_pixels_buffer, uint32_t size) {
     cmds_set_data[0] = 0x40;                            // header of data
     memcpy(&cmds_set_data[1], reg_pixels_buffer, size); // data
 
-    OLED_SendData(cmds_set_data, sizeof(cmds_set_data));
+    OLED_SendDataBuffer(cmds_set_data, sizeof(cmds_set_data));
 }
 
-uint8_t OLED_GRAM[OLED_MAX_PAGE][OLED_MAX_COLUMN]; // [page][column]
-
-void OLED_NewFrame() {
+inline void OLED_NewFrame() {
     // clear screen
-    for (uint32_t page = 0; page < OLED_MAX_PAGE; page++) {
-        memset(OLED_GRAM[page], 0x00, OLED_MAX_COLUMN);
-    }
+    memset(OLED_GRAM, 0x00, sizeof(OLED_GRAM));
+
+    // for (uint32_t page = 0; page < OLED_MAX_PAGE; page++) {
+    //     memset(OLED_GRAM[page], 0x00, OLED_MAX_COLUMN);
+    // }
 }
 
 void OLED_ShowFrame() {
     for (uint32_t page = 0; page < OLED_MAX_PAGE; page++) {
-        OLED_SetPos(page, 0);
+        OLED_SetPosition(page, 0);
         OLED_SetPixelsBuffer(OLED_GRAM[page], OLED_MAX_COLUMN);
     }
-}
-
-uint32_t OLED_frame = 0;
-uint32_t OLED_timer = 0;
-uint32_t OLED_fps = 0;
-void OLED_TestFrame() {
-    OLED_timer += delta_time;
-    OLED_frame++;
-
-    if (OLED_timer >= 1000) {
-        OLED_fps = OLED_frame;
-
-        OLED_timer = 0;
-        OLED_frame = 0;
-    }
-    memset(OLED_GRAM[0], (0x01 << 3), OLED_fps);
-    OLED_GRAM[0][59] |= (0x01 << 4) | (0x01 << 5);
-
-    // for (uint32_t page = 0; page < OLED_MAX_PAGE; page++) {
-    //     memset(OLED_GRAM[page], (0x01 << 3), OLED_MAX_COLUMN);
-    // }
 }
 
 // ======== High Layer - Graphic Interface ========
 
 inline void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y) {
+    if (x > OLED_MAX_WIDTH || y > OLED_MAX_HEIGHT || x == 0 || y == 0) {
+        return;
+    }
     uint32_t page = y / OLED_MAX_LINE;
-    if (page >= 1) {
+    if (page == OLED_MAX_PAGE) {
         page -= 1;
     }
     uint8_t column = x;
     OLED_GRAM[page][column] = 0x01 << (y % OLED_MAX_LINE);
+}
+
+// ======== Debug ========
+
+uint32_t OLED_frame = 0;
+uint32_t OLED_timer = 0;
+uint32_t OLED_fps = 0;
+uint32_t OLED_counter = 0;
+void OLED_TestFrame() {
+    // // frames per second
+    // OLED_timer += delta_time;
+    // OLED_frame++;
+    // if (OLED_timer >= 1000) {
+    //     OLED_fps = OLED_frame;
+
+    //     OLED_timer = 0;
+    //     OLED_frame = 0;
+    // }
+    // memset(OLED_GRAM[0], (0x01 << 3), OLED_fps);
+    // OLED_GRAM[0][59] |= (0x01 << 4) | (0x01 << 5);
+
+    // // many oblique lines
+    // uint8_t index = 0;
+    // for (uint32_t page = 0; page < OLED_MAX_PAGE; page++) {
+    //     for (uint32_t column = 0; column < OLED_MAX_COLUMN; column++) {
+    //         index++;
+    //         if (index > 7) {
+    //             index = 0;
+    //         }
+    //         OLED_GRAM[page][column] = 0x01 << index;
+    //     }
+    // }
+
+    // an oblique line
+    for (uint32_t x = 1; x <= OLED_MAX_WIDTH; x++) {
+        OLED_Graphic_DrawPixel(x, x / 2);
+    }
 }

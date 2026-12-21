@@ -2,7 +2,7 @@
 #define REG_TABLE_H
 
 // Ensure REG_TABLE unsigned.
-#define REG_TABLE_SET_BOOL(REG_TABLE, INDEX, BOOL)                                 \
+#define REG_TABLE_SET_BOOL(REG_TABLE, INDEX, BOOL)                             \
     do {                                                                       \
         (REG_TABLE) = ((REG_TABLE) & ~(1U << (INDEX))) |                       \
                       (((BOOL) ? 1U : 0U) << (INDEX));                         \

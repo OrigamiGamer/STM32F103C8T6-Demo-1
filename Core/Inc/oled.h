@@ -3,34 +3,55 @@
 
 #include <stdint.h>
 
-// ======== Low Layer ========
+#ifdef __cplusplus
+extern "C"
+{
+#endif
 
-void OLED_Delay(uint32_t time);
+    // ======== Low Layer ========
 
-void OLED_SendData(uint8_t *data_buffer, uint32_t size);
+    void OLED_Delay(uint32_t time);
 
-void OLED_SendCmd(uint8_t cmd);
+    void OLED_SendData(uint8_t data);
+    void OLED_SendDataBuffer(uint8_t* data_buffer, uint32_t size);
 
-void OLED_SendCmds(uint8_t *cmds, uint32_t size);
+    void OLED_SendCmd(uint8_t cmd);
+    void OLED_SendCmds(uint8_t* cmds, uint32_t size);
 
-// ======== Middle Layer ========
+    // ======== Middle Layer ========
 
-void OLED_Init();
+    typedef enum
+    {
+        OLED_COLOR_MODE_NORMAL = 0,
+        OLED_COLOR_MODE_INVERSE
+    } OLED_ColorMode;
 
-void OLED_SetPos(uint32_t page, uint32_t column);
+    void OLED_SetColorMode(OLED_ColorMode mode);
 
-void OLED_SetPixels(uint8_t reg_pixels);
+    void OLED_SetDisplay_ON();
+    void OLED_SetDisplay_OFF();
 
-void OLED_SetPixelsBuffer(uint8_t *reg_pixels_buffer, uint32_t size);
+    void OLED_Init();
 
-void OLED_NewFrame();
+    void OLED_SetPosition(uint32_t page, uint32_t column);
 
-void OLED_ShowFrame();
+    void OLED_SetPixels(uint8_t reg_pixels);
+    void OLED_SetPixelsBuffer(uint8_t* reg_pixels_buffer, uint32_t size);
 
-void OLED_TestFrame();
+    void OLED_NewFrame();
 
-// ======== High Layer - Graphic Interface ========
+    void OLED_ShowFrame();
 
-void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y);
+    // ======== High Layer - Graphic Interface ========
+
+    void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y);
+
+    // ======== Debug ========
+
+    void OLED_TestFrame();
+
+#ifdef _cplusplus
+}
+#endif
 
 #endif // OLED_H

@@ -18,9 +18,10 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "dma.h"
 #include "gpio.h"
 #include "i2c.h"
-#include "stm32f1xx_hal.h"
+#include "stm32f1xx_hal_uart.h"
 #include "usart.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -56,12 +57,12 @@ enum { INDEX_KEY1 = INDEX_BEGIN, INDEX_KEY2 };
 
 /* USER CODE BEGIN PV */
 
-uint16_t key_states = 0x0000U; // contains 16 states at most
-uint8_t uart_data[2];
-const uint8_t uart_data_size = 2;
+uint16_t g_key_states = 0x0000U; // contains 16 states at most
+uint8_t g_uart_data[3];
+const uint8_t g_uart_data_size = 3;
 
-uint32_t current_time = 0;
-uint32_t delta_time = 0;
+uint32_t g_current_time = 0;
+uint32_t g_delta_time = 0;
 
 /* USER CODE END PV */
 
@@ -81,16 +82,27 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         // HAL_UART_Transmit_IT(huart, uart_data, 2);
 
         // char *data = strcat((char *)uart_data, "\0");
-        char *data = (char *)uart_data;
-        // if (!strncmp(data, "W1", 2)) {
-        int ret = strcmp(data, "W1");
-        if (!ret) {
+        char *data = (char *)g_uart_data;
+        if (strcmp(data, "LW1") == 0) {
             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
-        } else if (!strncmp(data, "W0", 2)) {
+        } else if (!strncmp(data, "LW0", 2)) {
             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+        } else if (strcmp(data, "SP0") == 0) {
+            OLED_SetDisplay_OFF();
+        } else if (strcmp(data, "SP1") == 0) {
+            OLED_SetDisplay_ON();
+        } else if (strcmp(data, "SR0") == 0) {
+            OLED_SetColorMode(OLED_COLOR_MODE_NORMAL);
+        } else if (strcmp(data, "SR1") == 0) {
+            OLED_SetColorMode(OLED_COLOR_MODE_INVERSE);
         }
+        // TODO:
+        // I2C数据发送时刻取决于UART，与 main loop 中的发送时序不一致。
+        // FIX: 改用消息队列。此处记录消息，main loop 处理消息。
+        // chaos::core::Queue messageQueue;
+        //
 
-        HAL_UART_Receive_IT(huart, uart_data, uart_data_size);
+        HAL_UART_Receive_DMA(huart, g_uart_data, g_uart_data_size);
     }
 }
 
@@ -126,14 +138,14 @@ int main(void) {
 
     /* Initialize all configured peripherals */
     MX_GPIO_Init();
+    MX_DMA_Init();
     MX_USART1_UART_Init();
     MX_I2C1_Init();
-
     /* USER CODE BEGIN 2 */
 
     OLED_Init();
 
-    HAL_UART_Receive_IT(&huart1, uart_data, uart_data_size);
+    HAL_UART_Receive_DMA(&huart1, g_uart_data, g_uart_data_size);
 
     cpp_main();
 
@@ -141,21 +153,22 @@ int main(void) {
 
     /* Infinite loop */
     /* USER CODE BEGIN WHILE */
-    current_time = HAL_GetTick();
-    uint32_t last_time = current_time;
+    g_current_time = HAL_GetTick();
+    uint32_t last_time = g_current_time;
     while (1) {
         /* USER CODE END WHILE */
 
         /* USER CODE BEGIN 3 */
         if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15) == GPIO_PIN_SET) {
             HAL_Delay(10);
-            if (REG_TABLE_READ_BOOL(key_states, INDEX_KEY1) == STATE_UP) {
-                REG_TABLE_SET_BOOL(key_states, INDEX_KEY1, STATE_DOWN);
+            if (REG_TABLE_READ_BOOL(g_key_states, INDEX_KEY1) == STATE_UP) {
+                REG_TABLE_SET_BOOL(g_key_states, INDEX_KEY1, STATE_DOWN);
                 // KEY DOWN
             }
-        } else if (REG_TABLE_READ_BOOL(key_states, INDEX_KEY1) == STATE_DOWN) {
+        } else if (REG_TABLE_READ_BOOL(g_key_states, INDEX_KEY1) ==
+                   STATE_DOWN) {
             HAL_Delay(10);
-            REG_TABLE_SET_BOOL(key_states, INDEX_KEY1, STATE_UP);
+            REG_TABLE_SET_BOOL(g_key_states, INDEX_KEY1, STATE_UP);
             // KEY UP
             HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
         }
@@ -164,9 +177,9 @@ int main(void) {
         OLED_TestFrame();
         OLED_ShowFrame();
 
-        current_time = HAL_GetTick();
-        delta_time = current_time - last_time;
-        last_time = current_time;
+        g_current_time = HAL_GetTick();
+        g_delta_time = g_current_time - last_time;
+        last_time = g_current_time;
     }
 
     /* USER CODE END 3 */

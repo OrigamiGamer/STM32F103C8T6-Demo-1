@@ -1,13 +1,54 @@
+---
+Language: C
 BasedOnStyle: LLVM
 IndentWidth: 4
 
-# # 数组/花括号初始化列表放不下时，每个元素独占一行
-# PackArguments:
-#   BinPack: OnePerLine
+---
+Language: Cpp
+BasedOnStyle: Microsoft
 
-# # 默认 true 时，元素数 >= 20 的列表会重新启用打包，覆盖上面的设置
-# BinPackLongBracedList: false
+# 缩进与 Tab
+UseTab: Never
+IndentWidth: 4
+TabWidth: 4
+IndentCaseLabels: false
+AccessModifierOffset: -4
 
-# # 换行时：左花括号后换行，右花括号独占一行
-# BreakAfterOpenBracketBracedList: true
-# BreakBeforeCloseBracketBracedList: true
+# 大括号
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: false
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: false # 命名空间开括号不换行
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true
+  BeforeCatch: true
+  BeforeElse: true
+  IndentBraces: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
+
+# 命名空间缩进
+NamespaceIndentation: All
+
+# 短语句
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+
+# 指针对齐
+PointerAlignment: Left
+ReferenceAlignment: Left
+DerivePointerAlignment: false
+
+# 行宽
+ColumnLimit: 0
+
+# 空行与对齐
+MaxEmptyLinesToKeep: 1
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+---

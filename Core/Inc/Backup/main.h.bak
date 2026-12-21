@@ -54,11 +54,16 @@ void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
 
+extern void cpp_main();
+
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
 
 /* USER CODE BEGIN Private defines */
+
+extern uint32_t current_time;
+extern uint32_t delta_time;
 
 /* USER CODE END Private defines */
 

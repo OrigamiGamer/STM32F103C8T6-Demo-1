@@ -61,6 +61,7 @@ inline void OLED_SetDisplay_ON() {
     OLED_SendCmd(0x14); // 开启电荷泵
     OLED_Delay(100);
     OLED_SendCmd(0xAF); // 点亮屏幕
+    // OLED_Init();
 }
 
 inline void OLED_SetDisplay_OFF() {

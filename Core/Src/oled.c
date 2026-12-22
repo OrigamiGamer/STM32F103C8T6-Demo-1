@@ -59,7 +59,9 @@ uint8_t OLED_GRAM[OLED_MAX_PAGE][OLED_MAX_COLUMN]; // [page][column]
 inline void OLED_SetDisplay_ON() {
     OLED_SendCmd(0x8D); // 电荷泵使能
     OLED_SendCmd(0x14); // 开启电荷泵
+    OLED_Delay(100);
     OLED_SendCmd(0xAF); // 点亮屏幕
+    // OLED_Init();
 }
 
 inline void OLED_SetDisplay_OFF() {

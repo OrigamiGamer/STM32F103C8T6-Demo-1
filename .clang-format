@@ -1,13 +1,26 @@
 ---
 Language: C
 BasedOnStyle: LLVM
+
+UseTab: Never
 IndentWidth: 4
+
+# 短语句
+AllowShortEnumsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: false
+
+# 大括号
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterEnum: false
+  AfterStruct: false
+  AfterFunction: false
 
 ---
 Language: Cpp
 BasedOnStyle: Microsoft
 
-# 缩进与 Tab
+# 缩进
 UseTab: Never
 IndentWidth: 4
 TabWidth: 4

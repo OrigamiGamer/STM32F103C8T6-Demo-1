@@ -43,8 +43,18 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
-enum { STATE_UP = FALSE, STATE_DOWN = TRUE };
-enum { INDEX_KEY1 = INDEX_BEGIN, INDEX_KEY2 };
+// func ptr needs to match parameter and return type.
+typedef void (*TaskTypeDef)();
+
+enum STATE_KEY {
+    STATE_UP = FALSE,
+    STATE_DOWN = TRUE
+};
+
+enum INDEX_KEY {
+    INDEX_KEY1 = INDEX_BEGIN,
+    INDEX_KEY2
+};
 
 /* USER CODE END PD */
 
@@ -58,11 +68,15 @@ enum { INDEX_KEY1 = INDEX_BEGIN, INDEX_KEY2 };
 /* USER CODE BEGIN PV */
 
 uint16_t g_key_states = 0x0000U; // contains 16 states at most
-uint8_t g_uart_data[3];
-const uint8_t g_uart_data_size = 3;
+uint8_t g_uart_data[4];          // the ending left for "\0"
+const uint8_t g_uart_data_recv_size = 3;
 
 uint32_t g_current_time = 0;
 uint32_t g_delta_time = 0;
+
+TaskTypeDef g_task_queue[64] = {};
+uint32_t g_task_queue_back = 0;
+const uint32_t g_task_queue_size = sizeof(g_task_queue) / sizeof(TaskTypeDef);
 
 /* USER CODE END PV */
 
@@ -70,10 +84,32 @@ uint32_t g_delta_time = 0;
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
 
+void task_queue_push(TaskTypeDef task_ptr);
+
+void handle_task();
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+void task_queue_push(TaskTypeDef task_ptr) {
+    if (g_task_queue_back < g_task_queue_size - 1) {
+        g_task_queue[g_task_queue_back] = task_ptr;
+        g_task_queue_back++;
+    }
+}
+
+// handle all tasks at once
+void handle_task() {
+    for (uint32_t i = 0; i < g_task_queue_size; i++) {
+        if (g_task_queue[i] == 0)
+            break;
+        g_task_queue[i]();
+        g_task_queue[i] = NULL;
+    }
+    g_task_queue_back = 0;
+}
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     if (huart == &huart1) {
@@ -81,28 +117,33 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         // HAL_UART_Transmit_IT(huart, (uint8_t *)data, strlen(data));
         // HAL_UART_Transmit_IT(huart, uart_data, 2);
 
-        // char *data = strcat((char *)uart_data, "\0");
+        g_uart_data[3] = '\0';
         char *data = (char *)g_uart_data;
         if (strcmp(data, "LW1") == 0) {
             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
-        } else if (!strncmp(data, "LW0", 2)) {
+
+        } else if (strcmp(data, "LW0") == 0) {
             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
+
         } else if (strcmp(data, "SP0") == 0) {
-            OLED_SetDisplay_OFF();
+            task_queue_push(&OLED_SetDisplay_OFF);
+
         } else if (strcmp(data, "SP1") == 0) {
-            OLED_SetDisplay_ON();
+            task_queue_push(&OLED_SetDisplay_ON);
+
         } else if (strcmp(data, "SR0") == 0) {
             OLED_SetColorMode(OLED_COLOR_MODE_NORMAL);
+
         } else if (strcmp(data, "SR1") == 0) {
             OLED_SetColorMode(OLED_COLOR_MODE_INVERSE);
         }
         // TODO:
         // I2C数据发送时刻取决于UART，与 main loop 中的发送时序不一致。
         // FIX: 改用消息队列。此处记录消息，main loop 处理消息。
-        // chaos::core::Queue messageQueue;
-        //
+        // NOW_FIX:
+        // 基于函数指针的任务队列，问题极大：不兼容不同类型和数量的参数以及不同返回值类型
 
-        HAL_UART_Receive_DMA(huart, g_uart_data, g_uart_data_size);
+        HAL_UART_Receive_DMA(huart, g_uart_data, g_uart_data_recv_size);
     }
 }
 
@@ -145,7 +186,7 @@ int main(void) {
 
     OLED_Init();
 
-    HAL_UART_Receive_DMA(&huart1, g_uart_data, g_uart_data_size);
+    HAL_UART_Receive_DMA(&huart1, g_uart_data, g_uart_data_recv_size);
 
     cpp_main();
 
@@ -172,6 +213,8 @@ int main(void) {
             // KEY UP
             HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
         }
+
+        handle_task();
 
         OLED_NewFrame();
         OLED_TestFrame();

@@ -48,8 +48,8 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
 )
 
 set(CHAOS_SOURCES
-    Chaos/Source/Core/Queue.cpp
-    Chaos/Source/Core/Engine.cpp
+    Chaos/Engine/Source/Core/Queue.cpp
+    Chaos/Engine/Source/Core/Engine.cpp
 )
 
 # Add sources to executable
@@ -64,7 +64,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
-    Chaos/Include
+    Chaos
+    Chaos/Engine/Include
 )
 
 # Link directories setup

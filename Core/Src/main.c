@@ -27,8 +27,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
+#include "bool_table_reg.h"
 #include "oled.h"
-#include "reg_table.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -44,9 +44,8 @@
 /* USER CODE BEGIN PD */
 
 // func ptr needs to match parameter and return type.
-typedef void (*TaskTypeDef)();
 
-enum STATE_KEY {
+enum KEY_STATE {
     STATE_UP = FALSE,
     STATE_DOWN = TRUE
 };
@@ -68,15 +67,12 @@ enum INDEX_KEY {
 /* USER CODE BEGIN PV */
 
 uint16_t g_key_states = 0x0000U; // contains 16 states at most
-uint8_t g_uart_data[4];          // the ending left for "\0"
+
+uint8_t g_uart_data[4]; // the ending left for "\0"
 const uint8_t g_uart_data_recv_size = 3;
 
 uint32_t g_current_time = 0;
 uint32_t g_delta_time = 0;
-
-TaskTypeDef g_task_queue[64] = {};
-uint32_t g_task_queue_back = 0;
-const uint32_t g_task_queue_size = sizeof(g_task_queue) / sizeof(TaskTypeDef);
 
 /* USER CODE END PV */
 
@@ -84,32 +80,10 @@ const uint32_t g_task_queue_size = sizeof(g_task_queue) / sizeof(TaskTypeDef);
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
 
-void task_queue_push(TaskTypeDef task_ptr);
-
-void handle_task();
-
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
-void task_queue_push(TaskTypeDef task_ptr) {
-    if (g_task_queue_back < g_task_queue_size - 1) {
-        g_task_queue[g_task_queue_back] = task_ptr;
-        g_task_queue_back++;
-    }
-}
-
-// handle all tasks at once
-void handle_task() {
-    for (uint32_t i = 0; i < g_task_queue_size; i++) {
-        if (g_task_queue[i] == 0)
-            break;
-        g_task_queue[i]();
-        g_task_queue[i] = NULL;
-    }
-    g_task_queue_back = 0;
-}
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     if (huart == &huart1) {
@@ -126,10 +100,10 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
 
         } else if (strcmp(data, "SP0") == 0) {
-            task_queue_push(&OLED_SetDisplay_OFF);
+            OLED_SetDisplay_OFF();
 
         } else if (strcmp(data, "SP1") == 0) {
-            task_queue_push(&OLED_SetDisplay_ON);
+            OLED_SetDisplay_ON();
 
         } else if (strcmp(data, "SR0") == 0) {
             OLED_SetColorMode(OLED_COLOR_MODE_NORMAL);
@@ -139,9 +113,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         }
         // TODO:
         // I2C数据发送时刻取决于UART，与 main loop 中的发送时序不一致。
-        // FIX: 改用消息队列。此处记录消息，main loop 处理消息。
-        // NOW_FIX:
-        // 基于函数指针的任务队列，问题极大：不兼容不同类型和数量的参数以及不同返回值类型
+        // PROBLE FIX: 改用消息队列。此处记录消息，main loop 处理消息。
 
         HAL_UART_Receive_DMA(huart, g_uart_data, g_uart_data_recv_size);
     }
@@ -202,19 +174,18 @@ int main(void) {
         /* USER CODE BEGIN 3 */
         if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15) == GPIO_PIN_SET) {
             HAL_Delay(10);
-            if (REG_TABLE_READ_BOOL(g_key_states, INDEX_KEY1) == STATE_UP) {
-                REG_TABLE_SET_BOOL(g_key_states, INDEX_KEY1, STATE_DOWN);
+            if (BOOL_TABLE_REG_READ(g_key_states, INDEX_KEY1) == STATE_UP) {
+                BOOL_TABLE_REG_SET(g_key_states, INDEX_KEY1, STATE_DOWN);
                 // KEY DOWN
             }
-        } else if (REG_TABLE_READ_BOOL(g_key_states, INDEX_KEY1) ==
-                   STATE_DOWN) {
-            HAL_Delay(10);
-            REG_TABLE_SET_BOOL(g_key_states, INDEX_KEY1, STATE_UP);
-            // KEY UP
-            HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
+        } else {
+            if (BOOL_TABLE_REG_READ(g_key_states, INDEX_KEY1) == STATE_DOWN) {
+                HAL_Delay(10);
+                BOOL_TABLE_REG_SET(g_key_states, INDEX_KEY1, STATE_UP);
+                // KEY UP
+                HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
+            }
         }
-
-        handle_task();
 
         OLED_NewFrame();
         OLED_TestFrame();

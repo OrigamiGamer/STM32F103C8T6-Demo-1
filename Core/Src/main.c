@@ -115,7 +115,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
         // I2C数据发送时刻取决于UART，与 main loop 中的发送时序不一致。
         // PROBLE FIX: 改用消息队列。此处记录消息，main loop 处理消息。
 
-        HAL_UART_Receive_DMA(huart, g_uart_data, g_uart_data_recv_size);
+        HAL_UART_Receive_IT(huart, g_uart_data, g_uart_data_recv_size);
     }
 }
 
@@ -158,7 +158,7 @@ int main(void) {
 
     OLED_Init();
 
-    HAL_UART_Receive_DMA(&huart1, g_uart_data, g_uart_data_recv_size);
+    HAL_UART_Receive_IT(&huart1, g_uart_data, g_uart_data_recv_size);
 
     cpp_main();
 

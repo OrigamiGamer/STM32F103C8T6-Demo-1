@@ -17,7 +17,7 @@ namespace chaos::core {
         // engine loop
         while (!_terminated)
         {
-
+            
             _currentTime = System::getCurrentTime();
             _deltaTime = _currentTime - lastTime;
             lastTime = _currentTime;

@@ -12,7 +12,11 @@ namespace chaos::driver::chrono {
 
     uint32_t getTick()
     {
+#ifdef CHAOS_DRIVER_STM32
         return HAL_GetTick();
+#else
+        return 0;
+#endif
     }
 
 } // namespace chaos::driver::chrono

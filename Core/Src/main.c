@@ -46,8 +46,6 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
-// func ptr needs to match parameter and return type.
-
 #define MAX_UART_DATA_RECV_SIZE 64
 
 enum KEY_STATE {
@@ -117,7 +115,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
         // PROBLE FIX: 改用消息队列。此处记录消息，main loop 处理消息。
 
         HAL_UARTEx_ReceiveToIdle_DMA(huart, g_uart_data, sizeof(g_uart_data));
-        // disable DMA half transfer interupt
+        // disable DMA half transfer complete interupt.
         __HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);
     }
 }
@@ -161,7 +159,7 @@ int main(void) {
     OLED_Init();
 
     HAL_UARTEx_ReceiveToIdle_DMA(&huart1, g_uart_data, sizeof(g_uart_data));
-    // disable DMA half transfer interupt
+    // disable DMA half transfer complete interupt.
     __HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);
 
     cpp_main();

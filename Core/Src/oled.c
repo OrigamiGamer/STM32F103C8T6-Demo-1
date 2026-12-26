@@ -274,14 +274,14 @@ void OLED_ShowFrame() {
 
 // ======== High Layer - Graphic Interface ========
 
+/**
+ * @note The range of parameters `x`, `y`: `0-127`.
+ */
 inline void OLED_Graphic_DrawPixel(uint16_t x, uint16_t y) {
-    if (x > OLED_MAX_WIDTH || y > OLED_MAX_HEIGHT || x == 0 || y == 0) {
+    if (x >= OLED_MAX_WIDTH || y >= OLED_MAX_HEIGHT) {
         return;
     }
     uint32_t page = y / OLED_MAX_LINE;
-    if (page == OLED_MAX_PAGE) {
-        page -= 1;
-    }
     uint8_t column = x;
     OLED_GRAM[page][column] = 0x01 << (y % OLED_MAX_LINE);
 }

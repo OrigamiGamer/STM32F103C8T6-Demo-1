@@ -73,7 +73,7 @@ enum INDEX_KEY {
 
 uint16_t g_key_states = 0x0000U; // contains 16 states at most
 
-// the ending left for "\0"
+// the ending left for "\0", especially when received data with max size.
 uint8_t g_uart_data[MAX_UART_DATA_RECV_SIZE + 1];
 
 uint32_t g_current_time = 0;

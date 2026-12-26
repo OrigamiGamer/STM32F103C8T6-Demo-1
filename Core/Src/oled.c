@@ -318,7 +318,7 @@ void OLED_TestFrame() {
     // }
 
     // an oblique line
-    for (uint32_t x = 1; x <= OLED_MAX_WIDTH; x++) {
+    for (uint32_t x = 0; x < OLED_MAX_WIDTH; x++) {
         OLED_Graphic_DrawPixel(x, x / 2);
     }
 }

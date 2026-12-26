@@ -21,6 +21,8 @@
 #include "dma.h"
 #include "gpio.h"
 #include "i2c.h"
+#include "stm32f1xx_hal_def.h"
+#include "stm32f1xx_hal_dma.h"
 #include "stm32f1xx_hal_uart.h"
 #include "usart.h"
 
@@ -30,6 +32,7 @@
 #include "bool_table_reg.h"
 #include "oled.h"
 
+#include <_ansi.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -44,6 +47,8 @@
 /* USER CODE BEGIN PD */
 
 // func ptr needs to match parameter and return type.
+
+#define MAX_UART_DATA_RECV_SIZE 64
 
 enum KEY_STATE {
     STATE_UP = FALSE,
@@ -68,8 +73,8 @@ enum INDEX_KEY {
 
 uint16_t g_key_states = 0x0000U; // contains 16 states at most
 
-uint8_t g_uart_data[4]; // the ending left for "\0"
-const uint8_t g_uart_data_recv_size = 3;
+// the ending left for "\0"
+uint8_t g_uart_data[MAX_UART_DATA_RECV_SIZE + 1];
 
 uint32_t g_current_time = 0;
 uint32_t g_delta_time = 0;
@@ -81,44 +86,41 @@ void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
-
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
     if (huart == &huart1) {
-        // char *data = strcat("RT", (char *)uart_receivedData);
-        // HAL_UART_Transmit_IT(huart, (uint8_t *)data, strlen(data));
-        // HAL_UART_Transmit_IT(huart, uart_data, 2);
+        char data[Size];
+        memcpy(data, g_uart_data, Size);
+        data[Size] = '\0';
 
-        g_uart_data[3] = '\0';
-        char *data = (char *)g_uart_data;
-        if (strcmp(data, "LW1") == 0) {
-            HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
+        // send back to print.
+        HAL_UART_Transmit(huart, (uint8_t *)data, Size, HAL_MAX_DELAY);
 
-        } else if (strcmp(data, "LW0") == 0) {
+        if (strcmp(data, "set led_white off") == 0) {
             HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
-
-        } else if (strcmp(data, "SP0") == 0) {
-            OLED_SetDisplay_OFF();
-
-        } else if (strcmp(data, "SP1") == 0) {
-            OLED_SetDisplay_ON();
-
-        } else if (strcmp(data, "SR0") == 0) {
-            OLED_SetColorMode(OLED_COLOR_MODE_NORMAL);
-
-        } else if (strcmp(data, "SR1") == 0) {
-            OLED_SetColorMode(OLED_COLOR_MODE_INVERSE);
+        } else if (strcmp(data, "set led_white on") == 0) {
+            HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_SET);
         }
+        //  else if (strcmp(data, "set oled_power off") == 0) {
+        //     OLED_SetDisplay_OFF();
+        // } else if (strcmp(data, "set oled_power on") == 0) {
+        //     OLED_SetDisplay_ON();
+        // } else if (strcmp(data, "set oled_colorMode normal") == 0) {
+        //     OLED_SetColorMode(OLED_COLOR_MODE_NORMAL);
+        // } else if (strcmp(data, "set oled_colorMode inverse") == 0) {
+        //     OLED_SetColorMode(OLED_COLOR_MODE_INVERSE);
+        // }
         // TODO:
         // I2C数据发送时刻取决于UART，与 main loop 中的发送时序不一致。
         // PROBLE FIX: 改用消息队列。此处记录消息，main loop 处理消息。
 
-        HAL_UART_Receive_IT(huart, g_uart_data, g_uart_data_recv_size);
+        HAL_UARTEx_ReceiveToIdle_DMA(huart, g_uart_data, sizeof(g_uart_data));
+        // disable DMA half transfer interupt
+        __HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);
     }
 }
-
 /* USER CODE END 0 */
 
 /**
@@ -158,7 +160,9 @@ int main(void) {
 
     OLED_Init();
 
-    HAL_UART_Receive_IT(&huart1, g_uart_data, g_uart_data_recv_size);
+    HAL_UARTEx_ReceiveToIdle_DMA(&huart1, g_uart_data, sizeof(g_uart_data));
+    // disable DMA half transfer interupt
+    __HAL_DMA_DISABLE_IT(&hdma_usart1_rx, DMA_IT_HT);
 
     cpp_main();
 
@@ -207,8 +211,8 @@ void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
     RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
 
-    /** Initializes the RCC Oscillators according to the specified parameters
-     * in the RCC_OscInitTypeDef structure.
+    /** Initializes the RCC Oscillators according to the specified
+     * parameters in the RCC_OscInitTypeDef structure.
      */
     RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
     RCC_OscInitStruct.HSEState = RCC_HSE_ON;
@@ -245,7 +249,8 @@ void SystemClock_Config(void) {
  */
 void Error_Handler(void) {
     /* USER CODE BEGIN Error_Handler_Debug */
-    /* User can add his own implementation to report the HAL error return state
+    /* User can add his own implementation to report the HAL error return
+     * state
      */
     __disable_irq();
     while (1) {
@@ -263,8 +268,8 @@ void Error_Handler(void) {
 void assert_failed(uint8_t *file, uint32_t line) {
     /* USER CODE BEGIN 6 */
     /* User can add his own implementation to report the file name and line
-           number, ex: printf("Wrong parameters value: file %s on line %d\r\n",
-       file, line) */
+           number, ex: printf("Wrong parameters value: file %s on line
+       %d\r\n", file, line) */
     /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */
